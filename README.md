@@ -1,36 +1,130 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# verifier-web
 
-## Getting Started
+Aplicación web mínima en Next.js para validar si un `issuerAddress` está registrado como confiable en un Trust Registry on-chain. Esta primera fase construye la base del verifier y deja preparado el proyecto para evolucionar más adelante hacia flujos de OID4VP.
 
-First, run the development server:
+## Stack
+
+- Next.js con App Router
+- TypeScript estricto
+- Tailwind CSS
+- ESLint
+- viem
+- Arquitectura modular orientada a crecimiento
+
+## Instalación
+
+```bash
+npm install
+```
+
+## Variables de entorno
+
+Crear `/.env.local` a partir de `/.env.example`:
+
+```bash
+TRUST_REGISTRY_RPC_URL=https://bcc6xd8m-8545.brs.devtunnels.ms/
+TRUSTED_LIST_CONTRACT_ADDRESS=0xb2A104EA700046C4780879C35c4FDF5C376FcEAC
+```
+
+Reglas aplicadas:
+
+- `TRUST_REGISTRY_RPC_URL` no usa prefijo `NEXT_PUBLIC_`.
+- `TRUSTED_LIST_CONTRACT_ADDRESS` no usa prefijo `NEXT_PUBLIC_`.
+- La consulta blockchain se resuelve desde el backend de Next.js.
+
+## Ejecutar en local
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abrir:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- `http://localhost:3000/`
+- `http://localhost:3000/verifier`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Endpoints disponibles
 
-## Learn More
+### `GET /api/health`
 
-To learn more about Next.js, take a look at the following resources:
+Responde:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```json
+{
+  "status": "ok",
+  "service": "verifier-web"
+}
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### `POST /api/trust-registry/check`
 
-## Deploy on Vercel
+Request:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```json
+{
+  "issuerAddress": "0x0000000000000000000000000000000000000000"
+}
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Respuesta exitosa:
+
+```json
+{
+  "address": "0x0000000000000000000000000000000000000000",
+  "did": "did:example:issuer",
+  "hash": "hash-value",
+  "expires": "1735689600",
+  "expiresAt": "2025-01-01T00:00:00.000Z",
+  "status": 1,
+  "trusted": true,
+  "reason": "Issuer is trusted and active"
+}
+```
+
+## Estructura principal
+
+```text
+src/
+  app/
+    api/
+      health/
+        route.ts
+      trust-registry/
+        check/
+          route.ts
+    verifier/
+      page.tsx
+    globals.css
+    layout.tsx
+    page.tsx
+  components/
+    ui/
+    verifier/
+  lib/
+    env.ts
+    trust-registry/
+      abi.ts
+      check-trusted-issuer.ts
+      client.ts
+    verifier/
+      extract-issuer.ts
+  types/
+    trust-registry.ts
+    verifier.ts
+```
+
+## Limitaciones actuales
+
+- No implementa OID4VP completo todavía.
+- No genera QR todavía.
+- El flujo actual trabaja sobre `issuerAddress`.
+- Si el VC solo trae DID, se necesita una estrategia `DID -> address`.
+- El RPC por devtunnels puede ser temporal o inestable.
+- Esta versión solo consulta el contrato, no escribe en él.
+
+## Próximos pasos
+
+- Integrar extracción del issuer desde payloads VC reales.
+- Definir estrategia de resolución DID -> address cuando aplique.
+- Agregar flujo OID4VP incremental sin romper la separación entre UI y lógica.
+- Incorporar QR y session management en una fase posterior.
