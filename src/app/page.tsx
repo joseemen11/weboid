@@ -3,9 +3,9 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 
 const highlights = [
-  "Next.js App Router con backend integrado",
-  "Validación estricta de variables de entorno",
-  "Consulta on-chain vía viem desde servidor",
+  "Sesiones efímeras con callback HTTP/JSON",
+  "Generación de QR para iniciar presentación desde wallet",
+  "Delegación de validación completa al backend NestJS verifier",
 ];
 
 export default function Home() {
@@ -18,13 +18,13 @@ export default function Home() {
           </span>
           <div className="space-y-4">
             <h1 className="max-w-3xl text-4xl font-semibold tracking-tight text-slate-950 sm:text-5xl">
-              Base profesional para verificar issuers confiables desde un Trust
-              Registry on-chain.
+              Punto de inicio web para presentar una VC desde wallet mediante
+              QR y sesión efímera.
             </h1>
             <p className="max-w-2xl text-base leading-8 text-slate-600 sm:text-lg">
-              Esta PoC prepara la evolución hacia un verifier más completo sin
-              adelantar OID4VP, QR ni escritura al contrato. La primera entrega
-              se limita a consultar si un issuer está registrado y activo.
+              Esta versión reenfoca el verifier web hacia un flujo temporal
+              equivalente a OID4VP: crea una sesión, expone un QR, recibe la
+              presentación y delega la validación completa al backend.
             </p>
           </div>
           <div className="flex flex-col gap-4 sm:flex-row">

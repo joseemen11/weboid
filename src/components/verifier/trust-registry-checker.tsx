@@ -28,8 +28,8 @@ function isTrustedIssuerCheckResult(
     typeof payload === "object" &&
     payload !== null &&
     "address" in payload &&
-    "trusted" in payload &&
-    "reason" in payload
+    "statusLabel" in payload &&
+    "isTrusted" in payload
   );
 }
 
@@ -64,26 +64,26 @@ export function TrustRegistryChecker() {
       if (!response.ok) {
         setError(
           isApiErrorResponse(data)
-            ? data.error ?? "No fue posible consultar el Trust Registry."
-            : "No fue posible consultar el Trust Registry.",
+            ? data.error ?? "No fue posible consultar el estado del issuer."
+            : "No fue posible consultar el estado del issuer.",
         );
         return;
       }
 
       if (!isTrustedIssuerCheckResult(data)) {
-        setError("La API respondió con un formato inesperado.");
+        setError("No fue posible interpretar la respuesta del verificador.");
         return;
       }
 
       setResult(data);
     } catch {
-      setError("No fue posible conectar con la API del verifier.");
+      setError("No fue posible consultar el estado del issuer.");
     } finally {
       setLoading(false);
     }
   }
 
-  const trustLabel = result ? (result.trusted ? "Sí" : "No") : null;
+  const trustLabel = result ? (result.isTrusted ? "ACTIVE" : result.statusLabel) : null;
 
   return (
     <div className="grid gap-6">
@@ -98,14 +98,14 @@ export function TrustRegistryChecker() {
             onChange={(event) => setIssuerAddress(event.target.value)}
             autoComplete="off"
             spellCheck={false}
-            hint="La consulta se resuelve desde el backend de Next.js usando viem."
+            hint="Consulta de apoyo para verificar el estado de confianza del issuer."
           />
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <Button className="sm:min-w-56" loading={loading} type="submit">
-              Consultar Trust Registry
+              Consultar issuer
             </Button>
             <span className="text-sm text-slate-500">
-              Primera fase: verificación mínima del issuer on-chain.
+              Herramienta técnica secundaria para revisión.
             </span>
           </div>
           {error ? (
@@ -121,13 +121,13 @@ export function TrustRegistryChecker() {
           <div>
             <h2 className="text-lg font-semibold text-slate-950">Resultado</h2>
             <p className="mt-1 text-sm text-slate-500">
-              Respuesta normalizada del Trust Registry.
+              Estado de confianza del issuer.
             </p>
           </div>
           {result ? (
             <span
               className={
-                result.trusted
+                result.isTrusted
                   ? "rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700"
                   : "rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-amber-700"
               }
@@ -142,11 +142,15 @@ export function TrustRegistryChecker() {
             <ResultRow label="address" value={result.address} mono />
             <ResultRow label="did" value={result.did || "-"} />
             <ResultRow label="hash" value={result.hash || "-"} mono />
-            <ResultRow label="status" value={String(result.status)} />
+            <ResultRow label="status" value={result.statusLabel} />
+            <ResultRow label="statusCode" value={String(result.status)} />
             <ResultRow label="expires" value={result.expires} mono />
             <ResultRow label="expiresAt" value={result.expiresAt ?? "-"} />
-            <ResultRow label="trusted" value={String(result.trusted)} />
-            <ResultRow label="reason" value={result.reason} />
+            <ResultRow label="exists" value={String(result.exists)} />
+            <ResultRow label="isActive" value={String(result.isActive)} />
+            <ResultRow label="isRevoked" value={String(result.isRevoked)} />
+            <ResultRow label="isExpired" value={String(result.isExpired)} />
+            <ResultRow label="isTrusted" value={String(result.isTrusted)} />
           </div>
         ) : (
           <div className="mt-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-sm text-slate-500">

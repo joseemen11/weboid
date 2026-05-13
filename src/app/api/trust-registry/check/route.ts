@@ -4,8 +4,8 @@ import { EnvironmentError } from "@/lib/env";
 import {
   checkTrustedIssuer,
   InvalidIssuerAddressError,
+  TrustRegistryUnavailableError,
 } from "@/lib/trust-registry/check-trusted-issuer";
-import { TrustRegistryUnavailableError } from "@/lib/trust-registry/client";
 import type { TrustedIssuerCheckRequest } from "@/types/trust-registry";
 
 function isTrustedIssuerCheckRequest(
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   try {
     payload = await request.json();
   } catch (error) {
-    console.error("Invalid JSON payload for trust-registry/check", error);
+    console.error("Invalid issuer status request payload", error);
 
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
@@ -51,15 +51,56 @@ export async function POST(request: Request) {
       error instanceof EnvironmentError ||
       error instanceof TrustRegistryUnavailableError
     ) {
-      console.error("Trust Registry unavailable", error);
+      console.error("Issuer status check failed", error);
 
       return NextResponse.json(
-        { error: "Trust Registry unavailable" },
-        { status: 503 },
+        { error: error.message },
+        { status: error instanceof TrustRegistryUnavailableError ? error.status : 503 },
       );
     }
 
-    console.error("Unexpected error in trust-registry/check", error);
+    console.error("Unexpected issuer status check error", error);
+
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 },
+    );
+  }
+}
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const address = searchParams.get("address") ?? searchParams.get("issuerAddress");
+
+  if (!address) {
+    return NextResponse.json(
+      { error: "issuerAddress is required" },
+      { status: 400 },
+    );
+  }
+
+  try {
+    const result = await checkTrustedIssuer(address);
+
+    return NextResponse.json(result, { status: 200 });
+  } catch (error) {
+    if (error instanceof InvalidIssuerAddressError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+
+    if (
+      error instanceof EnvironmentError ||
+      error instanceof TrustRegistryUnavailableError
+    ) {
+      console.error("Issuer status check failed", error);
+
+      return NextResponse.json(
+        { error: error.message },
+        { status: error instanceof TrustRegistryUnavailableError ? error.status : 503 },
+      );
+    }
+
+    console.error("Unexpected issuer status check error", error);
 
     return NextResponse.json(
       { error: "Internal server error" },

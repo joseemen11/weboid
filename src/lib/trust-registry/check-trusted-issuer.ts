@@ -1,148 +1,119 @@
-import { getAddress, isAddress } from "viem";
-
-import { EnvironmentError, getServerEnv } from "@/lib/env";
-import { trustedListAbi } from "@/lib/trust-registry/abi";
-import {
-  getTrustRegistryPublicClient,
-  TrustRegistryUnavailableError,
-} from "@/lib/trust-registry/client";
-import type {
-  TrustRegistryEntityRecord,
-  TrustedIssuerCheckResult,
-} from "@/types/trust-registry";
+import { getVerifierRuntimeEnv } from "@/lib/env";
+import type { TrustedIssuerCheckResult } from "@/types/trust-registry";
 
 export class InvalidIssuerAddressError extends Error {
-  constructor(message = "Invalid issuer address") {
+  constructor(message = "Dirección del issuer inválida.") {
     super(message);
     this.name = "InvalidIssuerAddressError";
   }
 }
 
-function normalizeEntityResult(
-  address: string,
-  entity: TrustRegistryEntityRecord,
-): TrustedIssuerCheckResult {
-  const nowInSeconds = BigInt(Math.floor(Date.now() / 1000));
-  const did = entity.did.trim();
-  const hash = entity.hash.trim();
-  const expires = entity.expires.toString();
-  const expiresAt =
-    entity.expires > 0n && entity.expires <= BigInt(Number.MAX_SAFE_INTEGER)
-      ? new Date(Number(entity.expires) * 1000).toISOString()
-      : null;
+export class TrustRegistryUnavailableError extends Error {
+  status: number;
 
-  const notFound =
-    did.length === 0 &&
-    hash.length === 0 &&
-    entity.status === 0 &&
-    entity.expires === 0n;
+  constructor(message = "No fue posible consultar el estado del issuer.", status = 503, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "TrustRegistryUnavailableError";
+    this.status = status;
+  }
+}
 
-  if (notFound) {
-    return {
-      address,
-      did,
-      hash,
-      expires,
-      expiresAt,
-      status: entity.status,
-      trusted: false,
-      reason: "Issuer not found",
-    };
+function isAddress(value: string): boolean {
+  return /^0x[a-fA-F0-9]{40}$/.test(value);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isTrustedIssuerCheckResult(
+  payload: unknown,
+): payload is TrustedIssuerCheckResult {
+  return (
+    isRecord(payload) &&
+    typeof payload.address === "string" &&
+    typeof payload.did === "string" &&
+    typeof payload.hash === "string" &&
+    typeof payload.expires === "string" &&
+    (typeof payload.expiresAt === "string" || payload.expiresAt === null) &&
+    typeof payload.status === "number" &&
+    typeof payload.statusLabel === "string" &&
+    typeof payload.exists === "boolean" &&
+    typeof payload.isActive === "boolean" &&
+    typeof payload.isRevoked === "boolean" &&
+    typeof payload.isExpired === "boolean" &&
+    typeof payload.isTrusted === "boolean"
+  );
+}
+
+function extractBackendErrorMessage(payload: unknown): string | null {
+  if (!isRecord(payload)) {
+    return null;
   }
 
-  if (entity.status !== 1) {
-    return {
-      address,
-      did,
-      hash,
-      expires,
-      expiresAt,
-      status: entity.status,
-      trusted: false,
-      reason: "Issuer is not active",
-    };
+  if (typeof payload.message === "string" && payload.message.trim().length > 0) {
+    return payload.message;
   }
 
-  if (did.length === 0) {
-    return {
-      address,
-      did,
-      hash,
-      expires,
-      expiresAt,
-      status: entity.status,
-      trusted: false,
-      reason: "Issuer not found",
-    };
+  if (typeof payload.error === "string" && payload.error.trim().length > 0) {
+    return payload.error;
   }
 
-  if (entity.expires <= nowInSeconds) {
-    return {
-      address,
-      did,
-      hash,
-      expires,
-      expiresAt,
-      status: entity.status,
-      trusted: false,
-      reason: "Issuer registration expired",
-    };
-  }
-
-  return {
-    address,
-    did,
-    hash,
-    expires,
-    expiresAt,
-    status: entity.status,
-    trusted: true,
-    reason: "Issuer is trusted and active",
-  };
+  return null;
 }
 
 export async function checkTrustedIssuer(
   issuerAddress: string,
 ): Promise<TrustedIssuerCheckResult> {
   if (!issuerAddress || issuerAddress.trim().length === 0) {
-    throw new InvalidIssuerAddressError("Invalid issuer address");
+    throw new InvalidIssuerAddressError("Dirección del issuer inválida.");
   }
 
   if (!isAddress(issuerAddress)) {
-    throw new InvalidIssuerAddressError("Invalid issuer address");
+    throw new InvalidIssuerAddressError("Dirección del issuer inválida.");
   }
 
-  const normalizedAddress = getAddress(issuerAddress);
-  const env = getServerEnv();
-  const client = getTrustRegistryPublicClient();
+  const normalizedAddress = issuerAddress.trim();
+  const { VERIFIER_BACKEND_URL } = getVerifierRuntimeEnv();
+  const url = `${VERIFIER_BACKEND_URL}/trust-registry/entities/${normalizedAddress}`;
+
+  let response: Response;
 
   try {
-    const entity = await client.readContract({
-      address: env.TRUSTED_LIST_CONTRACT_ADDRESS,
-      abi: trustedListAbi,
-      functionName: "entities",
-      args: [normalizedAddress],
+    response = await fetch(url, {
+      method: "GET",
+      cache: "no-store",
     });
-
-    const normalizedEntity: TrustRegistryEntityRecord = {
-      did: entity[0],
-      hash: entity[1],
-      expires: entity[2],
-      status: Number(entity[3]),
-    };
-
-    return normalizeEntityResult(normalizedAddress, normalizedEntity);
   } catch (error) {
-    if (error instanceof InvalidIssuerAddressError) {
-      throw error;
-    }
-
-    if (error instanceof EnvironmentError) {
-      throw error;
-    }
-
-    throw new TrustRegistryUnavailableError("Trust Registry unavailable", {
+    throw new TrustRegistryUnavailableError("No fue posible consultar el estado del issuer.", 503, {
       cause: error,
     });
   }
+
+  let payload: unknown;
+
+  try {
+    payload = await response.json();
+  } catch (error) {
+    throw new TrustRegistryUnavailableError("No fue posible consultar el estado del issuer.", 502, {
+      cause: error,
+    });
+  }
+
+  if (!response.ok) {
+    throw new TrustRegistryUnavailableError(
+      extractBackendErrorMessage(payload) ??
+        "No fue posible consultar el estado del issuer.",
+      response.status,
+    );
+  }
+
+  if (!isTrustedIssuerCheckResult(payload)) {
+    throw new TrustRegistryUnavailableError(
+      "No fue posible consultar el estado del issuer.",
+      502,
+    );
+  }
+
+  return payload;
 }

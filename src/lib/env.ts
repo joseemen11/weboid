@@ -1,8 +1,6 @@
-import { getAddress, isAddress, type Address } from "viem";
-
-export interface ServerEnv {
-  TRUST_REGISTRY_RPC_URL: string;
-  TRUSTED_LIST_CONTRACT_ADDRESS: Address;
+export interface VerifierRuntimeEnv {
+  NEXT_PUBLIC_VERIFIER_WEB_BASE_URL: string;
+  VERIFIER_BACKEND_URL: string;
 }
 
 export class EnvironmentError extends Error {
@@ -12,9 +10,9 @@ export class EnvironmentError extends Error {
   }
 }
 
-let cachedEnv: ServerEnv | null = null;
+let cachedVerifierRuntimeEnv: VerifierRuntimeEnv | null = null;
 
-function readRequiredEnv(key: keyof ServerEnv): string {
+function readRequiredEnv(key: string): string {
   const value = process.env[key];
 
   if (!value || value.trim().length === 0) {
@@ -24,24 +22,29 @@ function readRequiredEnv(key: keyof ServerEnv): string {
   return value.trim();
 }
 
-export function getServerEnv(): ServerEnv {
-  if (cachedEnv) {
-    return cachedEnv;
+function readRequiredUrlEnv(key: string): string {
+  const value = readRequiredEnv(key);
+
+  try {
+    const url = new URL(value);
+
+    return url.toString().replace(/\/$/, "");
+  } catch {
+    throw new EnvironmentError(`${key} must be a valid absolute URL`);
+  }
+}
+
+export function getVerifierRuntimeEnv(): VerifierRuntimeEnv {
+  if (cachedVerifierRuntimeEnv) {
+    return cachedVerifierRuntimeEnv;
   }
 
-  const rpcUrl = readRequiredEnv("TRUST_REGISTRY_RPC_URL");
-  const contractAddress = readRequiredEnv("TRUSTED_LIST_CONTRACT_ADDRESS");
-
-  if (!isAddress(contractAddress)) {
-    throw new EnvironmentError(
-      "TRUSTED_LIST_CONTRACT_ADDRESS must be a valid 0x address",
-    );
-  }
-
-  cachedEnv = {
-    TRUST_REGISTRY_RPC_URL: rpcUrl,
-    TRUSTED_LIST_CONTRACT_ADDRESS: getAddress(contractAddress),
+  cachedVerifierRuntimeEnv = {
+    NEXT_PUBLIC_VERIFIER_WEB_BASE_URL: readRequiredUrlEnv(
+      "NEXT_PUBLIC_VERIFIER_WEB_BASE_URL",
+    ),
+    VERIFIER_BACKEND_URL: readRequiredUrlEnv("VERIFIER_BACKEND_URL"),
   };
 
-  return cachedEnv;
+  return cachedVerifierRuntimeEnv;
 }

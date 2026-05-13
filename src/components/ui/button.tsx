@@ -4,6 +4,7 @@ import type { ButtonHTMLAttributes } from "react";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean;
+  loadingLabel?: string;
 }
 
 function joinClasses(...classes: Array<string | undefined>) {
@@ -15,6 +16,7 @@ export function Button({
   className,
   disabled,
   loading = false,
+  loadingLabel = "Cargando...",
   type = "button",
   ...props
 }: ButtonProps) {
@@ -28,7 +30,7 @@ export function Button({
       )}
       {...props}
     >
-      {loading ? "Consultando..." : children}
+      {loading ? loadingLabel : children}
     </button>
   );
 }

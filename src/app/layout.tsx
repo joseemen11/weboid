@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     template: "%s | verifier-web",
   },
   description:
-    "Verifier mínimo en Next.js para consultar issuers confiables en un Trust Registry on-chain.",
+    "Verifier web con sesión efímera, QR y callback HTTP/JSON para delegar la validación de VC al backend NestJS.",
 };
 
 export default function RootLayout({

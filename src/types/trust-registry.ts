@@ -17,8 +17,14 @@ export interface TrustedIssuerCheckResult {
   expires: string;
   expiresAt: string | null;
   status: number;
-  trusted: boolean;
-  reason: TrustCheckReason;
+  statusLabel: string;
+  exists: boolean;
+  isActive: boolean;
+  isRevoked: boolean;
+  isExpired: boolean;
+  isTrusted: boolean;
+  trusted?: boolean;
+  reason?: TrustCheckReason;
 }
 
 export interface TrustRegistryEntityRecord {
